@@ -161,14 +161,26 @@ class QdrantDatabaseClient:
         score_threshold: float | None = None,
     ) -> list[dict[str, Any]]:
         query_filter = self._build_filter(filters)
-        hits = self._client.search(
-            collection_name=collection,
-            query_vector=[float(component) for component in vector],
-            query_filter=query_filter,
-            limit=int(top_k),
-            score_threshold=score_threshold,
-            with_payload=True,
-        )
+        query_vec = [float(component) for component in vector]
+        if hasattr(self._client, "query_points"):
+            response = self._client.query_points(
+                collection_name=collection,
+                query=query_vec,
+                query_filter=query_filter,
+                limit=int(top_k),
+                score_threshold=score_threshold,
+                with_payload=True,
+            )
+            hits = getattr(response, "points", response)
+        else:
+            hits = self._client.search(
+                collection_name=collection,
+                query_vector=query_vec,
+                query_filter=query_filter,
+                limit=int(top_k),
+                score_threshold=score_threshold,
+                with_payload=True,
+            )
         return [
             {
                 "id": getattr(hit, "id", None),
