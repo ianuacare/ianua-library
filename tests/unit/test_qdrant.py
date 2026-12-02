@@ -166,9 +166,9 @@ class TestChunkPointsByBytes:
 class TestSearch:
     def test_passes_filter_and_limit(self) -> None:
         fake = MagicMock()
-        fake.search.return_value = [
-            SimpleNamespace(id="p1", score=0.9, payload={"level": "sentence"}),
-        ]
+        fake.query_points.return_value = SimpleNamespace(
+            points=[SimpleNamespace(id="p1", score=0.9, payload={"level": "sentence"})],
+        )
         stub = _make_qmodels_stub()
         with patch.object(qdrant_module, "qmodels", stub):
             db = QdrantDatabaseClient(client=fake)
@@ -180,17 +180,29 @@ class TestSearch:
                 score_threshold=0.1,
             )
         assert hits == [{"id": "p1", "score": 0.9, "payload": {"level": "sentence"}}]
-        assert fake.search.call_args.kwargs["limit"] == 5
-        assert fake.search.call_args.kwargs["score_threshold"] == 0.1
+        assert fake.query_points.call_args.kwargs["limit"] == 5
+        assert fake.query_points.call_args.kwargs["score_threshold"] == 0.1
+        assert fake.query_points.call_args.kwargs["query"] == [1.0, 0.0]
         stub.FieldCondition.assert_called_once()
 
     def test_no_filter_sends_none(self) -> None:
         fake = MagicMock()
-        fake.search.return_value = []
+        fake.query_points.return_value = SimpleNamespace(points=[])
         with patch.object(qdrant_module, "qmodels", _make_qmodels_stub()):
             db = QdrantDatabaseClient(client=fake)
             db.search("docs", vector=[0.0, 1.0], top_k=3)
-        assert fake.search.call_args.kwargs["query_filter"] is None
+        assert fake.query_points.call_args.kwargs["query_filter"] is None
+
+    def test_falls_back_to_legacy_search_when_query_points_missing(self) -> None:
+        legacy_search = MagicMock(
+            return_value=[SimpleNamespace(id="p2", score=0.75, payload={"k": "v"})]
+        )
+        legacy_client = SimpleNamespace(search=legacy_search)
+        with patch.object(qdrant_module, "qmodels", _make_qmodels_stub()):
+            db = QdrantDatabaseClient(client=legacy_client)
+            hits = db.search("docs", vector=[0.5, 0.5], top_k=2)
+        assert hits == [{"id": "p2", "score": 0.75, "payload": {"k": "v"}}]
+        assert legacy_search.call_args.kwargs["query_vector"] == [0.5, 0.5]
 
 
 class TestDelete:
