@@ -212,3 +212,57 @@ class TestProviderErrors:
         )
         with pytest.raises(InferenceError):
             embedder.run({"id_artefatto_trascrizione": "tr", "text": "x"})
+
+    def test_rejects_longer_later_chunk_vector(self) -> None:
+        embedder = TextEmbedder(
+            provider=CallableProvider(lambda _, __: [[1.0], [3.0, 9.0]]),
+        )
+        with pytest.raises(InferenceError, match="dimension 2, expected 1"):
+            embedder.run(
+                {
+                    "id_artefatto_trascrizione": "tr-dim",
+                    "text": "short long",
+                    "chunks": ["short", "long"],
+                }
+            )
+
+    def test_rejects_shorter_later_chunk_vector(self) -> None:
+        embedder = TextEmbedder(
+            provider=CallableProvider(lambda _, __: [[3.0, 9.0], [1.0]]),
+        )
+        with pytest.raises(InferenceError, match="dimension 1, expected 2"):
+            embedder.run(
+                {
+                    "id_artefatto_trascrizione": "tr-dim",
+                    "text": "long short",
+                    "chunks": ["long", "short"],
+                }
+            )
+
+    def test_rejects_sentence_vector_with_a_different_dimension(self) -> None:
+        embedder = TextEmbedder(
+            provider=CallableProvider(lambda _, __: [[1.0, 0.0], [4.0]]),
+        )
+        with pytest.raises(InferenceError, match="dimension 1, expected 2"):
+            embedder.run(
+                {
+                    "id_artefatto_trascrizione": "tr-dim",
+                    "text": "chunk",
+                    "chunks": ["chunk"],
+                    "sentences": ["sentence"],
+                }
+            )
+
+    def test_means_chunk_vectors_that_share_a_dimension(self) -> None:
+        embedder = TextEmbedder(
+            provider=CallableProvider(lambda _, __: [[1.0], [3.0]]),
+        )
+        result = embedder.run(
+            {
+                "id_artefatto_trascrizione": "tr-dim",
+                "text": "one three",
+                "chunks": ["one", "three"],
+            }
+        )
+        assert result["text_vect"] == [2.0]
+        assert result["chunks_vect"] == [[1.0], [3.0]]

@@ -249,7 +249,7 @@ Module paths: `ianuacare.ai`, `ianuacare.ai.models`, `ianuacare.ai.providers`, `
 - `LLMModel.arun(payload) -> dict` — async via `AIProvider.ainfer(..., params=self._params)` + `normalize_summary`.
 - `LLMModel.astream(payload) -> AsyncIterator[str]` — chunks from `AIProvider.ainfer_stream(..., params=self._params)`.
 - `LLMModel.finalize_stream_text(text) -> dict` — normalizes assembled stream text like `run`.
-- `TextEmbedder.run(payload) -> dict` — returns text/sentence/word vectors in a normalized artefact shape.
+- `TextEmbedder.run(payload) -> dict` — returns text/sentence/word vectors in a normalized artefact shape. Every vector in the provider batch must share one dimension; a mismatch raises `InferenceError` (the document mean no longer keeps only the first vector's length).
 - `SpeakerEmbedder.run(payload) -> list[float] | list[list[float]]` — MFCC-based embedding per segment (batch via `segments` key); requires `audio_path`; uses librosa only.
 - `CamPlusPlusEmbedder.run(payload) -> list[float] | list[list[float]]` — CAM++ ONNX speaker embedding per segment (batch via `segments` key); requires `audio_path` and `onnxruntime`; default embedder for `DiarizationModel`. `clear_cache()` drops the cached waveform (called by `DiarizationModel.run` at the end of every run).
 - `SpeakerClusterer(num_speakers=2, random_state=42).run(payload) -> list[int]` — K-Means on L2-normalized vectors; `payload["num_speakers"]` overrides the constructor default when valid.

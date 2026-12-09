@@ -27,9 +27,10 @@ class TextEmbedder(NLPModel):
 
     The provider is invoked once with the ordered batch
     ``[*chunks, *sentences, *words]`` and must return a list of vectors of the
-    same length (each vector a ``list[float]``). The result is sliced back into
-    the three groups; ``text_vect`` is the element-wise mean of the chunk
-    vectors.
+    same length. Each vector is a ``list[float]`` and every vector in the batch
+    has the same dimension. The result is sliced back into the three groups;
+    ``text_vect`` is the element-wise mean of the chunk vectors. A vector whose
+    length differs from the first raises :class:`InferenceError`.
     """
 
     def __init__(
@@ -91,15 +92,26 @@ class TextEmbedder(NLPModel):
         }
 
     @staticmethod
+    def _require_same_dimension(vectors: list[list[float]]) -> int:
+        """Return the shared dimension, or raise when a vector disagrees."""
+        dimension = len(vectors[0])
+        for index, vector in enumerate(vectors):
+            if len(vector) != dimension:
+                raise InferenceError(
+                    f"vector at index {index} has dimension {len(vector)}, expected {dimension}"
+                )
+        return dimension
+
+    @staticmethod
     def _mean_vectors(vectors: list[list[float]]) -> list[float]:
         """Return the element-wise mean of ``vectors`` (``[]`` when empty)."""
         if not vectors:
             return []
-        dimension = len(vectors[0])
+        dimension = TextEmbedder._require_same_dimension(vectors)
         totals = [0.0] * dimension
         for vector in vectors:
-            for index in range(dimension):
-                totals[index] += vector[index]
+            for index, component in enumerate(vector):
+                totals[index] += component
         count = float(len(vectors))
         return [total / count for total in totals]
 
@@ -122,4 +134,6 @@ class TextEmbedder(NLPModel):
                 raise InferenceError(
                     f"vector at index {index} contains non-numeric components"
                 ) from exc
+        if coerced:
+            TextEmbedder._require_same_dimension(coerced)
         return coerced
